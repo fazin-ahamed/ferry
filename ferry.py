@@ -1,8 +1,11 @@
 import argparse
 import json
 import pathspec
+from rich.consolee import Console
 import zipfile
 from pathlib import Path
+
+console = Console()
 
 folder = Path.cwd()
 ignored = [
@@ -49,19 +52,36 @@ unpack_parser.add_argument("archive_path", type=Path)
 unpack_parser.add_argument("destination", type=Path)
 args = parser.parse_args()
 
-def scan(folder):
+def load_gitignore(folder):
+    gitignore_path = folder / ".gitignore"
+    content = []
+    if gitignore_path.is_file():
+        content =  gitignore_path.read_text(encoding="utf-8").splitlines()
+    gitignore_spec = pathspec.GitIgnoreSpec.from_lines(content)
+    return gitignore_spec
+
+def scan(folder, root=None, spec=None):
     all_files = []
 
+    if root == None:
+        root = folder
+    if spec == None:
+        spec = load_gitignore(root)
+
     for entry in folder.iterdir():
+        relative_path = entry.relative_to(root).as_posix()
+        if entry.is_dir():
+            relative_path += "/"
+        if spec.match_file(relative_path):
+            continue
         if entry.name not in ignored and not entry.is_symlink() and not is_sensitive(entry):
             if entry.suffix == ".ferry":
                 continue
             elif entry.is_dir():
-                all_files.extend(scan(entry))
+                all_files.extend(scan(entry, root, spec))
             elif entry.is_file():
                 all_files.append(entry)
     return all_files
-
 
 def pack(folder, output):
     all_files = scan(folder)
@@ -109,7 +129,7 @@ def unpack(archive_path, destination):
     destination_path = Path(destination).resolve()
 
     if destination_path.exists():
-        print("Destination already exists")
+        console.print("[bold yellow]Destination already exists![/bold yellow]")
         return
     else:
         destination_path.mkdir(parents=True, exist_ok=False)
@@ -122,19 +142,19 @@ def unpack(archive_path, destination):
 
                 # Safety Check, Dir Check and Duplicate prevention
                 if not output_path.is_relative_to(destination_path):
-                    print(f"{relative_path} is unsafe!!")
+                    print(f"[bold yellow]{relative_path} is unsafe!![/bold yellow]")
                     continue
                 if items.endswith("/"):
                     continue
                 if output_path.exists():
-                    print("Output path already exists!")
+                    print("[bold yellow]Output path already exists![/bold yellow]")
                     continue
 
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 output_path.write_bytes(archive.read(items))
     commands = detect_dependencies(destination_path)
     if commands:
-        print("Restore your dependencies through these commands:")
+        print("[bold]Restore your dependencies through these commands:[/bold]")
         for cmd in commands:
             print(cmd)
 
