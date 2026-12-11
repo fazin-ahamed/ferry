@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ferry"
+version = "1.0.0"
+description = "Portable workspace transfer tool for devs"
+requires-python = ">=3.9"
+
+dependencies = [
+    "rich",
+    "pathspec>=0.11.0"
+]
+
+[project.scripts]
+ferry = "ferry:main"
+
+[tool.setuptools]
+py-modules = ["ferry"]
