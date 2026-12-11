@@ -26,6 +26,8 @@ ignored = [
     "target",
     ".turbo",
     ".next",
+    "__pycache__",
+    ".pytest_cache",
 ]
 
 installation_commands = {
